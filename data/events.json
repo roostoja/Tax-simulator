@@ -1,0 +1,16 @@
+{
+  "source": "sample",
+  "note": "Sample rows for trying the tool, not piletilevi.ee data. Replace with real events: name, venue, city, date (YYYY-MM-DD), price in EUR incl. VAT, capacity, fill (share of capacity sold, 0-1).",
+  "events": [
+    { "name": "Stadium summer concert", "venue": "Song festival grounds", "city": "Tallinn", "date": "2027-07-10", "price": 89, "capacity": 40000, "fill": 0.85 },
+    { "name": "Arena pop tour", "venue": "Indoor arena", "city": "Tallinn", "date": "2027-03-20", "price": 65, "capacity": 7000, "fill": 0.9 },
+    { "name": "Three-day music festival", "venue": "Open-air grounds", "city": "Pärnu", "date": "2027-07-02", "price": 129, "capacity": 15000, "fill": 0.8 },
+    { "name": "Symphony evening", "venue": "Concert hall", "city": "Tallinn", "date": "2027-02-14", "price": 32, "capacity": 1800, "fill": 0.75 },
+    { "name": "Stand-up comedy tour", "venue": "Culture centre", "city": "Tartu", "date": "2027-01-29", "price": 28, "capacity": 600, "fill": 0.95 },
+    { "name": "Club gig", "venue": "Club", "city": "Tallinn", "date": "2027-01-16", "price": 18, "capacity": 350, "fill": 0.7 },
+    { "name": "Theatre guest performance", "venue": "Theatre", "city": "Viljandi", "date": "2027-04-08", "price": 24, "capacity": 400, "fill": 0.85 },
+    { "name": "Summer village festival", "venue": "Manor park", "city": "Rakvere", "date": "2027-08-07", "price": 45, "capacity": 3000, "fill": 0.6 },
+    { "name": "Jazz evening", "venue": "Concert hall", "city": "Tartu", "date": "2027-03-05", "price": 26, "capacity": 900, "fill": 0.65 },
+    { "name": "Children's show", "venue": "Culture centre", "city": "Narva", "date": "2027-02-27", "price": 15, "capacity": 500, "fill": 0.8 }
+  ]
+}

@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket VAT simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE: a central bank bulletin; plain, exact, no decoration.
+   IDEA: a printed fiscal note with a working calculator in it.
+   PICTURE: the one live answer (tickets needed) set large, then the rate curve.
+   COLOUR and TYPE: white, ink, one deep teal for "new rate"; Libre Caslon + Inter.
+   LAYOUT: controls column left, answer and chart right; events table below. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e4eaea);--mute:light-dark(#5c636b,#93a0a3);
+  --rule:light-dark(#d9dcdf,#2a3437);--teal:light-dark(#0b5d63,#5fb8b8);--soft:light-dark(#eef4f4,#132225);
+  --neg:light-dark(#9b2c1c,#ef8f7c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:28px;margin-bottom:8px}
+.lede{color:var(--mute);max-width:68ch;margin:10px 0 0}
+header.band{border-bottom:1px solid var(--ink);padding-bottom:20px}
+.grid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}#f{order:2}}
+fieldset{border:0;border-top:1px solid var(--rule);margin:0;padding:12px 0 4px}
+legend{font-weight:600;padding:0 0 4px;font-size:14px}
+label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;font-size:14px;margin:8px 0}
+label small{grid-column:1/-1;color:var(--mute);font-size:13px;line-height:1.35}
+input[type=number]{width:96px;font:16px Inter,sans-serif;padding:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);text-align:right;border-radius:2px}
+input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--teal);height:28px}
+input:focus-visible,button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+button{font:14px Inter,sans-serif;min-height:40px;padding:8px 12px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:2px}
+button:hover{background:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.answer{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px;border-bottom:1px solid var(--rule);padding-bottom:16px}
+.big{font-family:"Libre Caslon Text",Georgia,serif;font-size:clamp(56px,9vw,104px);line-height:1;color:var(--teal);white-space:nowrap}
+.answer p{margin:0;max-width:46ch;font-size:17px}
+.verdict{margin:14px 0 0;font-size:16px;max-width:72ch}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+thead th{font-weight:600;font-size:13px;color:var(--mute);border-bottom:1px solid var(--ink)}
+tr.sum td{font-weight:600;border-top:1px solid var(--ink)}
+.up{color:var(--teal)}.down{color:var(--neg)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:20px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.key{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--mute);margin:0 0 6px}
+.key i{display:inline-block;width:18px;height:2px;vertical-align:middle;margin-right:6px}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--ink);padding:6px 8px;font-size:13px;white-space:nowrap;display:none}
+.note{font-size:13px;color:var(--mute)}
+#events{border-top:1px solid var(--ink)}
+textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;padding:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
+details summary{cursor:pointer;font-weight:600;padding:8px 0}
+.method{border-top:1px solid var(--rule)}
+.method>div{columns:2 320px;column-gap:40px;margin-top:12px}
+.method p{margin:0 0 12px;break-inside:avoid;max-width:70ch}
+a{color:var(--teal)}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{border:0;padding:2px 0;text-align:start;display:flex;justify-content:space-between;gap:12px}.stack td::before{content:attr(data-l);color:var(--mute)}.stack td:first-child::before{content:none}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>What would a 9&nbsp;% ticket VAT cost the state?</h1>
+  <p class="lede">Event tickets in Estonia carry the standard 24&nbsp;% VAT. The culture sector asks for 9&nbsp;%; the government says no. Change the rate and the assumptions below to see what happens to the ticket price, the organizer, and the state's tax take, and how many more tickets would have to sell for the state to lose nothing.</p>
+</div></header>
+
+<main>
+<section class="band"><div class="wrap grid">
+  <form id="f" autocomplete="off">
+    <fieldset><legend>VAT rate</legend>
+      <label>Today, % <input type="number" id="vat0" min="0" max="50" step="0.5"></label>
+      <label>New rate, % <input type="number" id="vat1n" min="0" max="50" step="0.5">
+        <input type="range" id="vat1" min="0" max="24" step="0.5" aria-label="New VAT rate"></label>
+    </fieldset>
+    <fieldset><legend>Event today</legend>
+      <label>Ticket price incl. VAT, € <input type="number" id="price" min="0.5" step="0.5"></label>
+      <label>Tickets sold <input type="number" id="tickets" min="1" step="1"></label>
+      <label>Venue capacity <input type="number" id="capacity" min="0" step="1"><small>0 = no limit</small></label>
+    </fieldset>
+    <fieldset><legend>Behaviour</legend>
+      <label>Passed on to buyers, % <input type="number" id="passn" min="0" max="100" step="5">
+        <input type="range" id="pass" min="0" max="100" step="5" aria-label="Pass-through">
+        <small>0 % keeps the shelf price, the organizer keeps the tax cut. 100 % lowers the price by the full cut.</small></label>
+      <label>Price elasticity <input type="number" id="elasticity" min="-5" max="0" step="0.1">
+        <small>−1: a 10 % cheaper ticket sells about 10 % more. Studies of live events usually land between −0.3 and −1.5.</small></label>
+      <div class="row"><button type="button" data-preset="keep">Same price</button><button type="button" data-preset="pass">Full pass-through</button><button type="button" data-preset="reset">Reset</button></div>
+    </fieldset>
+    <fieldset><legend>Organizer costs, excl. VAT</legend>
+      <label>Fixed costs, € <input type="number" id="fixedCost" min="0" step="100"><small>Artist, venue, production, marketing.</small></label>
+      <label>Cost per visitor, € <input type="number" id="unitCost" min="0" step="0.5"></label>
+      <label>Ticketing fee, % of price <input type="number" id="feen" min="0" max="30" step="0.5"></label>
+    </fieldset>
+    <fieldset><legend>Other taxes to the state</legend>
+      <label>Profit paid out as dividend, % <input type="number" id="distn" min="0" max="100" step="10"><small>Estonia taxes company profit only when distributed, at <span id="citl">22</span> %.</small></label>
+      <label>Other tax per extra visitor, € <input type="number" id="spillover" min="0" step="0.5"><small>VAT and labour taxes from what an extra visitor spends on food, travel and staff. 0 keeps the count to ticket VAT.</small></label>
+    </fieldset>
+  </form>
+
+  <div>
+    <div class="answer">
+      <span class="big" id="need">–</span>
+      <p id="needtext"></p>
+    </div>
+    <p class="verdict" id="verdict"></p>
+    <div class="cols">
+      <div class="scroll"><table id="cmp"><thead><tr><th></th><th>Today</th><th id="thnew">New</th><th>Change</th></tr></thead><tbody></tbody></table></div>
+      <div>
+        <div class="key"><span><i style="background:var(--teal)"></i>Tickets needed for the state to collect the same</span><span><i style="background:var(--ink)"></i>Tickets expected to sell</span></div>
+        <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Tickets needed and expected by VAT rate"></svg><div class="tip" id="tip"></div></div>
+        <p class="note">Across every rate from 0 % to today's. Where the dark line is above the teal one, the cut pays for itself.</p>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="events"><div class="wrap">
+  <h2>Events</h2>
+  <p class="lede" id="evnote"></p>
+  <div class="scroll"><table id="ev" class="stack"><thead><tr><th>Event</th><th>Date</th><th>Price</th><th>Est. sold</th><th>VAT today</th><th id="evnew">VAT new</th><th>Tickets needed</th><th></th></tr></thead><tbody></tbody></table></div>
+  <details>
+    <summary>Load your own events</summary>
+    <p class="note">One event per line, separated by semicolons: name; venue; city; date (YYYY-MM-DD); price incl. VAT; capacity; share sold (0–1). A header line is skipped. Prices from piletilevi.ee can be copied in here.</p>
+    <textarea id="csv" spellcheck="false"></textarea>
+    <div class="row"><button type="button" id="load">Load these events</button><input type="file" id="file" accept=".csv,.txt" aria-label="CSV file"><button type="button" id="sample">Back to sample</button></div>
+    <p class="note" id="loadmsg" role="status"></p>
+  </details>
+</div></section>
+
+<section class="band"><div class="wrap method">
+  <h2>How this is calculated</h2>
+  <div>
+  <p>Prices are what the buyer pays, VAT included. VAT inside a ticket is price × rate ÷ (1 + rate): 5.81 € in a 30 € ticket at 24 %, 2.48 € at 9 %. Keeping the same price, 100 tickets at 24 % hold as much VAT as 234.4 at 9 %, so 235 must sell.</p>
+  <p>The organizer's VAT on its own costs is deducted at any ticket rate, so it does not change the result and is left out. Costs are entered without VAT.</p>
+  <p>Pass-through decides the new price. At 0 % the price stays and the organizer's take per ticket rises. At 100 % the organizer keeps exactly what it gets today and the buyer pays less: 30 € becomes 26.37 € at 9 %.</p>
+  <p>Sales respond to price with constant elasticity: new tickets = tickets × (new price ÷ old price)<sup>elasticity</sup>, never above capacity. If the price does not change, sales do not change.</p>
+  <p>"Tickets needed" is the sales count at the new price that brings the state the same total as today: ticket VAT, plus profit tax if you set a payout share, plus any tax you attribute to extra visitors.</p>
+  <p>Not modelled: events that happen or are cancelled because of the rate, ticket buyers spending the saving elsewhere (which is also taxed), and cross-border buyers. Sources: <a href="https://news.err.ee/1610101243/estonia-not-planning-to-slash-vat-on-festival-and-concert-tickets">ERR News</a>, <a href="https://emta.ee/en/business-client/taxes-and-payment/value-added-tax">Estonian Tax and Customs Board</a>.</p>
+  </div>
+</div></section>
+</main>
+
+<script src="sim.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const nf = (d = 0) => new Intl.NumberFormat('et-EE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const eur = (x, d = 0) => isFinite(x) ? nf(d).format(x) + ' €' : '–';
+const num = (x, d = 0) => isFinite(x) ? nf(d).format(x) : 'never';
+const pct = x => nf(Math.abs(x) < 10 ? 1 : 0).format(x) + ' %';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const DEFAULTS = { vat0: 24, vat1: 9, price: 30, tickets: 100, capacity: 0, pass: 0, elasticity: -1,
+  fixedCost: 1500, unitCost: 2, fee: 5, dist: 0, spillover: 0 };
+const KEY = 'ticket-vat-sim-v1';
+let st = { ...DEFAULTS };
+try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+
+// form id -> state key (paired number + range share one key)
+const fields = { vat0: 'vat0', vat1: 'vat1', vat1n: 'vat1', price: 'price', tickets: 'tickets', capacity: 'capacity',
+  pass: 'pass', passn: 'pass', elasticity: 'elasticity', fixedCost: 'fixedCost', unitCost: 'unitCost',
+  feen: 'fee', distn: 'dist', spillover: 'spillover' };
+
+function model() {
+  return { tickets: Math.max(1, st.tickets), price: Math.max(0.01, st.price), vat0: st.vat0 / 100, vat1: st.vat1 / 100,
+    pass: st.pass / 100, elasticity: Math.min(0, st.elasticity), capacity: Math.max(0, st.capacity),
+    fee: st.fee / 100, unitCost: st.unitCost, fixedCost: st.fixedCost, cit: 0.22, distribute: st.dist / 100,
+    spillover: st.spillover };
+}
+
+function fill() {
+  for (const [id, k] of Object.entries(fields)) if (document.activeElement !== $(id)) $(id).value = st[k];
+  $('vat1').max = Math.max(1, st.vat0);
+}
+
+function change(a, b, money, d, invert) {
+  if (!isFinite(a) || !isFinite(b)) return '';
+  const diff = b - a;
+  if (Math.abs(diff) < 1e-9) return '<span class="note">–</span>';
+  const cls = (diff > 0) !== !!invert ? 'up' : 'down';
+  const p = a !== 0 ? ` (${diff > 0 ? '+' : '−'}${pct(Math.abs(diff / a * 100))})` : '';
+  return `<span class="${cls}">${diff > 0 ? '+' : '−'}${money ? eur(Math.abs(diff), d) : num(Math.abs(diff), d)}${p}</span>`;
+}
+
+function render() {
+  const s = model(), r = Sim.run(s), v1 = st.vat1;
+  const need = st.spillover || st.dist ? r.needTotal : r.needVat;
+  $('thnew').textContent = $('evnew').textContent = `At ${nf(1).format(v1).replace(/,0$/, '')} %`;
+  $('need').textContent = num(Math.ceil(need - 1e-9));
+  $('needtext').innerHTML = `tickets would have to sell, instead of <b>${num(r.n0)}</b> today, for the state to collect the same ${st.spillover || st.dist ? 'tax' : 'VAT'} at ${esc(nf(1).format(v1).replace(/,0$/, ''))} %. That is ${pct((need / r.n0 - 1) * 100)} more.`;
+
+  const gap = r.after.total - r.before.total;
+  const sf = Sim.selfFinancingRate(s) * 100;
+  let v = `At ${eur(r.p1, 2)} a ticket, about <b>${num(r.n1)}</b> tickets are expected to sell. `;
+  v += gap >= -0.005 ? `The state comes out <b class="up">${eur(gap)}</b> ahead on this event.` :
+    `The state collects <b class="down">${eur(-gap)}</b> less on this event (${pct(gap / r.before.total * 100)}).`;
+  v += sf < st.vat0 - 1e-9 ? ` With these assumptions, any rate down to ${nf(1).format(sf).replace(/,0$/, '')} % pays for itself.` :
+    ` With these assumptions, no lower rate pays for itself.`;
+  $('verdict').innerHTML = v;
+
+  const b = r.before, a = r.after;
+  const rows = [
+    ['Ticket price for the buyer', r.p0, r.p1, 1, 2],
+    ['VAT in each ticket', Sim.vatIn(r.p0, s.vat0), Sim.vatIn(r.p1, s.vat1), 1, 2],
+    ['Organizer gets per ticket', Sim.netOf(r.p0, s.vat0) - s.fee * r.p0, Sim.netOf(r.p1, s.vat1) - s.fee * r.p1, 1, 2],
+    ['Tickets sold', r.n0, r.n1, 0, 0],
+    ['Organizer profit', b.profit, a.profit, 1, 0],
+    ['Organizer break-even, tickets', r.beBefore, r.beAfter, 0, 0, true],
+    ['VAT to the state', b.vat, a.vat, 1, 0],
+  ];
+  if (st.dist) rows.push(['Profit tax to the state', b.cit, a.cit, 1, 0]);
+  if (st.spillover) rows.push(['Tax from extra visitors', b.spill, a.spill, 1, 0]);
+  const body = rows.map(([l, x, y, m, d, ceil]) => {
+    const f = ceil ? (z => num(Math.ceil(z))) : m ? (z => eur(z, d)) : (z => num(z, d));
+    return `<tr><td>${l}</td><td>${f(x)}</td><td>${f(y)}</td><td>${change(x, y, m, d, ceil)}</td></tr>`;
+  }).join('');
+  $('cmp').tBodies[0].innerHTML = body +
+    `<tr class="sum"><td>Total to the state</td><td>${eur(b.total)}</td><td>${eur(a.total)}</td><td>${change(b.total, a.total, 1, 0)}</td></tr>`;
+
+  draw();
+  renderEvents();
+  try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+}
+
+// Chart: tickets needed vs expected, across rates 0..today.
+const svg = $('chart'), tip = $('tip');
+let curve = [];
+function draw() {
+  const s = model(), W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !H) return;
+  const narrow = W < 420, L = narrow ? 40 : 56, R = 12, T = 12, B = 34;
+  const top = st.vat0;
+  curve = [];
+  for (let x = 0; x <= top * 2 + 1e-9; x++) {
+    const v = x / 2, r = Sim.run(s, v / 100);
+    curve.push({ v, need: st.spillover || st.dist ? r.needTotal : r.needVat, exp: r.n1, p: r.p1 });
+  }
+  const finite = curve.map(c => c.need).filter(isFinite);
+  const yMax = Math.max(s.tickets * 1.2, ...curve.map(c => c.exp), ...finite.filter(n => n < s.tickets * 12)) * 1.05;
+  const X = v => L + (W - L - R) * v / Math.max(top, 1);
+  const Y = n => T + (H - T - B) * (1 - Math.min(n, yMax) / yMax);
+  const mag = 10 ** Math.floor(Math.log10(yMax / 4));
+  const nice = [1, 2, 5, 10].map(k => k * mag).find(k => yMax / k <= 5) || 10 * mag;
+  let g = '';
+  for (let n = 0; n <= yMax; n += nice) g += `<line x1="${L}" x2="${W - R}" y1="${Y(n)}" y2="${Y(n)}" stroke="var(--rule)"/><text x="${L - 8}" y="${Y(n) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${num(n)}</text>`;
+  const xs = narrow ? [0, 9, top] : [0, 5, 9, 13, 20, top];
+  for (const v of [...new Set(xs)].filter(v => v <= top)) g += `<text x="${X(v)}" y="${H - 12}" text-anchor="middle" font-size="12" fill="var(--mute)">${v} %</text>`;
+  const path = k => 'M' + curve.filter(c => isFinite(c[k])).map(c => `${X(c.v).toFixed(1)},${Y(c[k]).toFixed(1)}`).join('L');
+  const xv = X(st.vat1);
+  g += `<line x1="${xv}" x2="${xv}" y1="${T}" y2="${H - B}" stroke="var(--mute)" stroke-dasharray="3 3"/>`;
+  g += `<path d="${path('exp')}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  g += `<path d="${path('need')}" fill="none" stroke="var(--teal)" stroke-width="2"/>`;
+  const c = curve.find(c => c.v === st.vat1);
+  if (c && isFinite(c.need)) g += `<circle cx="${xv}" cy="${Y(c.need)}" r="5" fill="var(--teal)" stroke="var(--bg)" stroke-width="2"/>`;
+  if (c) g += `<circle cx="${xv}" cy="${Y(c.exp)}" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>`;
+  g += `<line id="hx" y1="${T}" y2="${H - B}" stroke="var(--ink)" visibility="hidden"/><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="hit"/>`;
+  svg.innerHTML = g;
+  svg.dataset.l = L; svg.dataset.r = R;
+}
+svg.addEventListener('pointermove', e => {
+  if (!curve.length) return;
+  const rect = svg.getBoundingClientRect(), L = +svg.dataset.l, R = +svg.dataset.r;
+  const t = (e.clientX - rect.left - L) / (rect.width - L - R);
+  const c = curve[Math.max(0, Math.min(curve.length - 1, Math.round(t * (curve.length - 1))))];
+  const x = L + (rect.width - L - R) * c.v / Math.max(st.vat0, 1);
+  const hx = svg.querySelector('#hx'); hx.setAttribute('x1', x); hx.setAttribute('x2', x); hx.setAttribute('visibility', 'visible');
+  tip.innerHTML = `<b>${nf(1).format(c.v).replace(/,0$/, '')} % VAT</b> · price ${eur(c.p, 2)}<br>needed ${num(Math.ceil(c.need))} · expected ${num(c.exp)}`;
+  tip.style.display = 'block';
+  tip.style.left = Math.min(x + 10, rect.width - tip.offsetWidth) + 'px'; tip.style.top = '8px';
+});
+svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; const hx = svg.querySelector('#hx'); if (hx) hx.setAttribute('visibility', 'hidden'); });
+const chartObserver = new ResizeObserver(draw); chartObserver.observe($('fig'));
+
+// Events
+let events = [], sample = [], sampleNote = '';
+function renderEvents() {
+  const s = model();
+  let t0 = 0, t1 = 0, n0 = 0, need = 0;
+  const rows = events.map((e, i) => {
+    const sold = Math.round(e.capacity * e.fill);
+    const es = { ...s, tickets: sold, price: e.price, capacity: e.capacity, fixedCost: 0, unitCost: 0, distribute: 0, spillover: 0 };
+    const r = Sim.run(es);
+    t0 += r.before.vat; t1 += r.after.vat; n0 += sold; need += r.needVat;
+    const d = new Date(e.date + 'T12:00:00');
+    const ds = isNaN(d) ? esc(e.date) : d.toLocaleDateString('et-EE', { timeZone: 'Europe/Tallinn' });
+    return `<tr><td>${esc(e.name)}<br><span class="note">${esc(e.venue)}, ${esc(e.city)}</span></td><td>${ds}</td><td>${eur(e.price, 2)}</td><td>${num(sold)}</td><td>${eur(r.before.vat)}</td><td>${eur(r.after.vat)}</td><td>${num(Math.ceil(r.needVat))}</td><td><button type="button" data-use="${i}">Use</button></td></tr>`;
+  }).join('');
+  const heads = [...$('ev').tHead.rows[0].cells].map(c => c.textContent);
+  $('ev').tBodies[0].innerHTML = rows + (events.length ? `<tr class="sum"><td>All ${events.length} events</td><td></td><td></td><td>${num(n0)}</td><td>${eur(t0)}</td><td>${eur(t1)}</td><td>${num(Math.ceil(need))}</td><td></td></tr>` : '<tr><td colspan="8">No events loaded.</td></tr>');
+  for (const tr of $('ev').tBodies[0].rows) [...tr.cells].forEach((c, i) => c.dataset.l = heads[i] || '');
+}
+$('ev').addEventListener('click', e => {
+  const i = e.target.dataset.use; if (i === undefined) return;
+  const ev = events[+i];
+  Object.assign(st, { price: ev.price, tickets: Math.round(ev.capacity * ev.fill), capacity: ev.capacity });
+  fill(); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+function parseCSV(text) {
+  const out = [];
+  for (const line of text.split(/\r?\n/)) {
+    const c = line.split(/;|\t/).map(x => x.trim());
+    if (c.length < 7) continue;
+    const price = parseFloat(c[4].replace(',', '.')), cap = parseFloat(c[5].replace(/\s/g, '')), fillv = parseFloat(c[6].replace(',', '.'));
+    if (!(price > 0) || !(cap > 0)) continue;
+    out.push({ name: c[0], venue: c[1], city: c[2], date: c[3], price, capacity: cap, fill: Math.min(1, Math.max(0, fillv > 1 ? fillv / 100 : fillv || 0)) });
+  }
+  return out;
+}
+function setEvents(list, note) { events = list; $('evnote').textContent = note; renderEvents(); }
+$('load').onclick = () => {
+  const list = parseCSV($('csv').value);
+  $('loadmsg').textContent = list.length ? `Loaded ${list.length} events.` : 'No usable lines found. Check there are 7 fields separated by semicolons.';
+  if (list.length) setEvents(list, 'Your events. VAT columns use the rate, pass-through and elasticity set above.');
+};
+$('file').onchange = async e => { const f = e.target.files[0]; if (f) { $('csv').value = await f.text(); $('load').click(); } };
+$('sample').onclick = () => setEvents(sample, sampleNote);
+const toCSV = list => 'name;venue;city;date;price;capacity;fill\n' + list.map(e => [e.name, e.venue, e.city, e.date, e.price, e.capacity, e.fill].join(';')).join('\n');
+fetch('data/events.json').then(r => r.json()).then(d => {
+  sample = d.events || [];
+  sampleNote = 'Sample events, not piletilevi.ee data: typical Estonian event sizes and prices for trying the tool. "Est. sold" is capacity × share sold. VAT columns use the rate, pass-through and elasticity set above.';
+  $('csv').value = toCSV(sample);
+  setEvents(sample, sampleNote);
+}).catch(() => setEvents([], 'Could not load the sample events. Paste your own below.'));
+
+// Inputs
+$('f').addEventListener('input', e => {
+  const k = fields[e.target.id]; if (!k) return;
+  const v = parseFloat(e.target.value); if (isNaN(v)) return;
+  st[k] = v;
+  if (k === 'vat0' && st.vat1 > v) st.vat1 = v;
+  fill(); render();
+});
+$('f').addEventListener('click', e => {
+  const p = e.target.dataset.preset; if (!p) return;
+  if (p === 'keep') st.pass = 0;
+  if (p === 'pass') st.pass = 100;
+  if (p === 'reset') st = { ...DEFAULTS };
+  fill(); render();
+});
+$('f').addEventListener('submit', e => e.preventDefault());
+
+fill(); render();
+}
+</script>
+</body>
+</html>
